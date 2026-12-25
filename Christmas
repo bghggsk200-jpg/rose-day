@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>3D ASCII Christmas Tree</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #0e131e;
+    --panel-bar: #131926;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #c9d1d9;
+    --muted: #6e7681;
+    --orange: #f59e0b;
+    --purple: #c678dd;
+    --blue: #61afef;
+    --comment: #5c6370;
+    --line-hl: rgba(97, 175, 239, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #05070b;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .reel {
+    width: 100vw;
+    height: 100vh;
+    max-width: calc(100vh * 9 / 16);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,0,0,0.8);
+    border-left: 1px solid rgba(255,255,255,0.04);
+    border-right: 1px solid rgba(255,255,255,0.04);
+  }
+  .scene-wrap {
+    position: relative;
+    flex: 0 0 62%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    cursor: pointer;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hud {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    color: #8b949e;
+    background: rgba(11, 15, 23, 0.55);
+    padding: 3px 7px;
+    border-radius: 4px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .hint {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    font-size: 9px;
+    color: #484f58;
+    pointer-events: none;
+  }
+  .editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    min-height: 0;
+  }
+  .tabbar {
+    height: 30px;
+    background: var(--panel-bar);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #d8dee9;
+    background: var(--panel);
+    padding: 6px 10px;
+    height: 100%;
+    border-right: 1px solid var(--border);
+    border-top: 2px solid var(--orange);
+    margin-left: -12px;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--orange);
+  }
+  .status .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--orange);
+    box-shadow: 0 0 8px var(--orange);
+  }
+  .status.paused { color: #8b949e; }
+  .status.paused .dot { background: #8b949e; box-shadow: none; }
+  .code-scroll {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    padding: 8px 0;
+    font-size: 10px;
+    line-height: 1.55;
+  }
+  .code-inner {
+    position: relative;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .line {
+    display: flex;
+    padding: 0 12px 0 6px;
+    white-space: pre;
+    height: 16px;
+    align-items: center;
+    border-left: 2px solid transparent;
+  }
+  .line.active {
+    background: var(--line-hl);
+    border-left-color: var(--blue);
+  }
+  .ln {
+    width: 26px;
+    text-align: right;
+    padding-right: 10px;
+    color: #484f58;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .kw { color: var(--purple); }
+  .fn { color: var(--blue); }
+  .num { color: var(--orange); }
+  .cm { color: var(--comment); font-style: italic; }
+  .str { color: #98c379; }
+</style>
+</head>
+<body>
+<div class="reel">
+  <div class="scene-wrap" id="sceneWrap" title="Tap or Space to pause · R to restart">
+    <canvas id="c"></canvas>
+    <div class="hud" id="hud">rotation 0.00°  lights 0  chars 0</div>
+    <div class="hint">Space · R</div>
+  </div>
+  <div class="editor">
+    <div class="tabbar">
+      <div class="tab">christmas_tree.py</div>
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">running · 30 fps</span></div>
+    </div>
+    <div class="code-scroll" id="codeScroll">
+      <div class="code-inner" id="codeInner"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------------- Seeded PRNG (Mulberry32) ----------------
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rng = mulberry32(20251225);
+
+  // ---------------- Code Panel ----------------
+  const codeLines = [
+    '# 3D ASCII Christmas Tree · 9:16 Reel',
+    'import numpy as np',
+    'import math',
+    '',
+    'RAMP = " .,:-=+*x%#&@W"',
+    'DURATION = 12.0  # seconds per sequence',
+    '',
+    'def grow_time(t):',
+    '    """Map elapsed time to stage progress."""',
+    '    return np.clip((t - 2.0) / 4.0, 0.0, 1.0)',
+    '',
+    'def fib_sphere(n, r=1.0):',
+    '    pts = []',
+    '    phi = math.pi * (3.0 - math.sqrt(5.0))',
+    '    for i in range(n):',
+    '        y = 1.0 - (i / float(n - 1)) * 2.0',
+    '        rad = math.sqrt(max(0.0, 1.0 - y * y))',
+    '        th = phi * i',
+    '        pts.append((math.cos(th)*rad*r, y*r, math.sin(th)*rad*r))',
+    '    return pts',
+    '',
+    'def build(seed=20251225):',
+    '    rng = np.random.default_rng(seed)',
+    '    whorls = 24  # layered drooping branches',
+    '    points = []',
+    '    # needles + snow caps on upper whorls',
+    '    for w in range(whorls):',
+    '        h = 1.0 - w / whorls',
+    '        radius = 0.14 + (1.0 - h) ** 1.08 * 0.92',
+    '        n_br = int(5 + (1.0 - h) * 14)',
+    '        for b in range(n_br):',
+    '            ang = (b / n_br) * 2 * math.pi + w * 0.55',
+    '            droop = -0.18 * (1.0 - h) - 0.05',
+    '            points.append(("needle", ang, h, radius, droop))',
+    '            if h > 0.35:',
+    '                points.append(("snow", ang, h + 0.02, radius))',
+    '    # bark-textured brown trunk',
+    '    for y in np.linspace(-1.05, -0.68, 16):',
+    '        points.append(("trunk", y, 0.12))',
+    '    # gold spiral garland',
+    '    for s in np.linspace(0.0, 1.0, 260):',
+    '        ang = s * 10.5 * math.pi',
+    '        points.append(("garland", ang, 0.95 - s * 1.55))',
+    '    # red & gold spherical ornaments',
+    '    for k in range(38):',
+    '        points.append(("ornament", k, fib_sphere(12, 0.06)))',
+    '    # 170 twinkling fairy lights at tips',
+    '    tips = fib_sphere(170, 1.0)',
+    '    lights = [(p, rng.uniform(0, 6.28)) for p in tips]',
+    '    # 6 gift boxes with crossed ribbons & bows',
+    '    gifts = [("red","gold"), ("white","red"), ("green","red")] * 2',
+    '    return points, lights, gifts'
+  ];
+
+  function highlightLine(raw) {
+    if (raw.trim().startsWith('#')) {
+      return `<span class="cm">${escapeHtml(raw)}</span>`;
+    }
+    let s = escapeHtml(raw);
+    const commentIdx = s.indexOf('  #');
+    let tail = '';
+    if (commentIdx !== -1) {
+      tail = `<span class="cm">${s.slice(commentIdx)}</span>`;
+      s = s.slice(0, commentIdx);
+    }
+    s = s.replace(/(".*?")/g, '<span class="str">$1</span>');
+    s = s.replace(/\b(import|def|return|for|in|if|from|as|and|or|not)\b/g, '<span class="kw">$1</span>');
+    s = s.replace(/\b(grow_time|fib_sphere|build|clip|sqrt|linspace|range|append|default_rng|uniform|int|max|float|cos|sin)\b/g, '<span class="fn">$1</span>');
+    s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="num">$1</span>');
+    return s + tail;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  const codeInner = document.getElementById('codeInner');
+  const lineEls = codeLines.map((ln, i) => {
+    const div = document.createElement('div');
+    div.className = 'line';
+    div.innerHTML = `<span class="ln">${i + 1}</span><span>${highlightLine(ln)}</span>`;
+    codeInner.appendChild(div);
+    return div;
+  });
+
+  let activeLine = -1;
+  const codeScroll = document.getElementById('codeScroll');
+  function setActiveCodeLine(idx) {
+    idx = Math.max(0, Math.min(codeLines.length - 1, idx));
+    if (idx === activeLine) return;
+    if (activeLine >= 0) lineEls[activeLine].classList.remove('active');
+    activeLine = idx;
+    lineEls[activeLine].classList.add('active');
+    const viewH = codeScroll.clientHeight || 200;
+    const lineH = 16;
+    const targetY = idx * lineH - viewH * 0.42;
+    const maxScroll = Math.max(0, codeLines.length * lineH - viewH + 16);
+    const clamped = Math.max(0, Math.min(maxScroll, targetY));
+    codeInner.style.transform = `translateY(${-clamped}px)`;
+  }
+
+  // ---------------- Scene Geometry ----------------
+  const RAMP = " .,:-=+*x%#&@W";
+  const points = []; // static tree/trunk/ornament/garland/present points
+
+  // Tree whorls (24 layers, top y = +1.05, bottom y = -0.68)
+  const WHORLS = 24;
+  const treeTop = 1.05;
+  const treeBot = -0.68;
+  const lightTips = [];
+
+  for (let w = 0; w < WHORLS; w++) {
+    const u = w / (WHORLS - 1); // 0 top -> 1 bottom
+    const yBase = treeTop - u * (treeTop - treeBot);
+    const maxR = 0.09 + Math.pow(u, 1.08) * 0.88;
+    const numBranches = Math.floor(5 + u * 14);
+    for (let b = 0; b < numBranches; b++) {
+      const baseAngle = (b / numBranches) * Math.PI * 2 + w * 0.62 + (rng() - 0.5) * 0.18;
+      const steps = Math.floor(8 + u * 14);
+      const droopAmt = 0.04 + u * 0.18;
+      for (let s = 1; s <= steps; s++) {
+        const fs = s / steps;
+        const r = fs * maxR * (0.88 + rng() * 0.18);
+        const droop = Math.pow(fs, 1.6) * droopAmt;
+        const sprays = Math.floor(1 + fs * 3);
+        for (let k = 0; k < sprays; k++) {
+          const jitterA = (rng() - 0.5) * (0.14 + fs * 0.12);
+          const jitterY = (rng() - 0.5) * 0.035;
+          const x = Math.cos(baseAngle + jitterA) * r;
+          const z = Math.sin(baseAngle + jitterA) * r;
+          const y = yBase - droop + jitterY;
+          points.push({
+            x, y, z,
+            type: 'needle',
+            u, // 0 top -> 1 bottom
+            bright: 0.35 + fs * 0.55 + rng() * 0.15,
+            ch: null
+          });
+          // Snow caps on upper branches
+          if (fs > 0.35 && rng() < (u < 0.7 ? 0.24 : 0.08)) {
+            points.push({
+              x, y: y + 0.028, z,
+              type: 'snowcap',
+              u,
+              bright: 0.88,
+              ch: '#'
+            });
+          }
+        }
+        // Save candidate branch tip for fairy lights
+        if (s === steps) {
+          const tx = Math.cos(baseAngle) * maxR;
+          const tz = Math.sin(baseAngle) * maxR;
+          const ty = yBase - droop;
+          lightTips.push({ x: tx, y: ty, z: tz, u });
+        }
+      }
+    }
+  }
+
+  // Star at top
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const rr = i % 2 === 0 ? 0.11 : 0.05;
+    points.push({
+      x: Math.cos(a) * rr,
+      y: treeTop + 0.09 + Math.sin(a) * rr * 0.85,
+      z: (rng() - 0.5) * 0.03,
+      type: 'star',
+      u: 0,
+      bright: 1.0,
+      ch: i % 2 === 0 ? 'W' : '*'
+    });
+  }
+
+  // Trunk (y: -1.04 to -0.64)
+  for (let yi = 0; yi < 18; yi++) {
+    const y = -1.04 + (yi / 17) * 0.40;
+    const ringR = 0.115 + (yi < 3 ? 0.02 : 0);
+    const n = 20;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (rng() - 0.5) * 0.1;
+      const bark = rng();
+      points.push({
+        x: Math.cos(a) * ringR,
+        y,
+        z: Math.sin(a) * ringR,
+        type: 'trunk',
+        bright: 0.35 + bark * 0.45,
+        ch: bark > 0.65 ? '#' : (bark > 0.3 ? '|' : ':')
+      });
+    }
+  }
+
+  // Gold spiral garland
+  const gSteps = 260;
+  for (let i = 0; i < gSteps; i++) {
+    const s = i / (gSteps - 1);
+    const y = treeTop - 0.14 - s * (treeTop - treeBot - 0.16);
+    const u = Math.max(0, Math.min(1, (treeTop - y) / (treeTop - treeBot)));
+    const r = 0.10 + Math.pow(u, 1.08) * 0.89;
+    const a = s * 10.5 * Math.PI;
+    points.push({
+      x: Math.cos(a) * r,
+      y: y + Math.sin(s * 30) * 0.015,
+      z: Math.sin(a) * r,
+      type: 'garland',
+      s,
+      bright: 0.88 + rng() * 0.12,
+      ch: '%'
+    });
+  }
+
+  // Red & Gold spherical ornaments
+  const numOrnaments = 38;
+  for (let k = 0; k < numOrnaments; k++) {
+    const u = 0.16 + rng() * 0.78;
+    const y = treeTop - u * (treeTop - treeBot);
+    const r = (0.11 + Math.pow(u, 1.08) * 0.84) * (0.85 + rng() * 0.14);
+    const a = rng() * Math.PI * 2;
+    const cx = Math.cos(a) * r;
+    const cz = Math.sin(a) * r;
+    const cy = y - 0.03;
+    const isGold = rng() < 0.45;
+    const popOrder = k / numOrnaments;
+    const mini = 9;
+    const phi = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < mini; i++) {
+      const yy = 1 - (i / (mini - 1)) * 2;
+      const rr = Math.sqrt(Math.max(0, 1 - yy * yy));
+      const th = phi * i;
+      const rad = 0.045;
+      points.push({
+        x: cx + Math.cos(th) * rr * rad,
+        y: cy + yy * rad,
+        z: cz + Math.sin(th) * rr * rad,
+        cx, cy, cz,
+        type: isGold ? 'orn_gold' : 'orn_red',
+        popOrder,
+        bright: 0.92,
+        ch: isGold ? '@' : 'O'
+      });
+    }
+  }
+
+  // Fairy lights (~170) at branch tips, shuffled deterministically
+  const lights = [];
+  for (let i = lightTips.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [lightTips[i], lightTips[j]] = [lightTips[j], lightTips[i]];
+  }
+  const targetLights = Math.min(170, lightTips.length);
+  for (let i = 0; i < targetLights; i++) {
+    const tip = lightTips[i];
+    lights.push({
+      x: tip.x,
+      y: tip.y,
+      z: tip.z,
+      order: i / targetLights,
+      phase: rng() * Math.PI * 2,
+      speed: 2.6 + rng() * 3.0,
+      isWhite: rng() < 0.16
+    });
+  }
+
+  // 6 Presents around base
+  const presentConfigs = [
+    { a: 0.2,  d: 0.52, w: 0.22, h: 0.19, box: 'red',   rib: 'gold' },
+    { a: 1.25, d: 0.56, w: 0.25, h: 0.22, box: 'white', rib: 'red' },
+    { a: 2.35, d: 0.50, w: 0.20, h: 0.17, box: 'green', rib: 'red' },
+    { a: 3.35, d: 0.58, w: 0.24, h: 0.21, box: 'red',   rib: 'gold' },
+    { a: 4.45, d: 0.53, w: 0.22, h: 0.20, box: 'white', rib: 'red' },
+    { a: 5.45, d: 0.55, w: 0.21, h: 0.18, box: 'green', rib: 'red' }
+  ];
+  const colorMap = {
+    red:   [235, 64, 64],
+    gold:  [250, 204, 68],
+    white: [235, 240, 245],
+    green: [46, 175, 86]
+  };
+  const floorY = -1.04;
+  presentConfigs.forEach((p, idx) => {
+    const cx = Math.cos(p.a) * p.d;
+    const cz = Math.sin(p.a) * p.d;
+    const cy = floorY + p.h * 0.5;
+    const hw = p.w * 0.5;
+    const hh = p.h * 0.5;
+    const n = 5;
+    for (let ix = 0; ix <= n; ix++) {
+      for (let iy = 0; iy <= n; iy++) {
+        for (let iz = 0; iz <= n; iz++) {
+          const onSurface = ix === 0 || ix === n || iy === 0 || iy === n || iz === 0 || iz === n;
+          if (!onSurface) continue;
+          const lx = (ix / n - 0.5) * p.w;
+          const ly = (iy / n - 0.5) * p.h;
+          const lz = (iz / n - 0.5) * p.w;
+          const isRib = (Math.abs(ix - n / 2) < 0.7) || (Math.abs(iz - n / 2) < 0.7);
+          const col = isRib ? colorMap[p.rib] : colorMap[p.box];
+          points.push({
+            x: cx + lx,
+            y: cy + ly,
+            z: cz + lz,
+            cx, cy, cz,
+            type: 'present',
+            presentIdx: idx,
+            col,
+            bright: isRib ? 0.95 : 0.72,
+            ch: isRib ? '@' : '#'
+          });
+        }
+      }
+    }
+    // Bow on top
+    for (let b = 0; b < 8; b++) {
+      const ba = (b / 8) * Math.PI * 2;
+      points.push({
+        x: cx + Math.cos(ba) * 0.055,
+        y: floorY + p.h + 0.025 + Math.abs(Math.sin(ba * 2)) * 0.02,
+        z: cz + Math.sin(ba) * 0.055,
+        cx, cy, cz,
+        type: 'present',
+        presentIdx: idx,
+        col: colorMap[p.rib],
+        bright: 1.0,
+        ch: '*'
+      });
+    }
+  });
+
+  // Falling snow particles
+  const snow = Array.from({ length: 85 }, () => ({
+    x: rng(),
+    y: rng(),
+    spd: 0.07 + rng() * 0.09,
+    swayP: rng() * Math.PI * 2,
+    swayA: 0.008 + rng() * 0.015,
+    ch: rng() < 0.45 ? '+' : '.',
+    alpha: 0.35 + rng() * 0.55
+  }));
+
+  // ---------------- Canvas & Grid ----------------
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  const statusEl = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+
+  let cols = 60, rows = 44, cellW = 7, cellH = 10, dpr = 1, viewW = 360, viewH = 440;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.parentElement.getBoundingClientRect();
+    viewW = rect.width;
+    viewH = rect.height;
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    cellW = 6.6;
+    cellH = 10.2;
+    cols = Math.max(36, Math.floor(viewW / cellW));
+    rows = Math.max(26, Math.floor(viewH / cellH));
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // ---------------- Loop & Controls ----------------
+  const SEQ_DUR = 12.0;
+  const HOLD_DUR = 4.0;
+  const LOOP_DUR = SEQ_DUR + HOLD_DUR;
+  const ROT_PERIOD = 20.0;
+
+  let elapsed = 0;
+  let paused = false;
+  let lastFrame = performance.now();
+  let lastDraw = 0;
+  const FRAME_MS = 1000 / 30;
+
+  function togglePause() {
+    paused = !paused;
+    statusEl.classList.toggle('paused', paused);
+    statusText.textContent = paused ? 'paused · 30 fps' : 'running · 30 fps';
+  }
+  function restart() {
+    elapsed = 0;
+    paused = false;
+    statusEl.classList.remove('paused');
+    statusText.textContent = 'running · 30 fps';
+  }
+
+  document.getElementById('sceneWrap').addEventListener('click', togglePause);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    if (e.key === 'r' || e.key === 'R') restart();
+  });
+
+  function render(now) {
+    requestAnimationFrame(render);
+    const dt = Math.min(0.1, (now - lastFrame) * 0.001);
+    lastFrame = now;
+    if (!paused) elapsed += dt;
+
+    if (now - lastDraw < FRAME_MS) return;
+    lastDraw = now;
+
+    const t = elapsed % LOOP_DUR;
+    const angle = (elapsed / ROT_PERIOD) * Math.PI * 2;
+    const cosA = Math.cos(angle), sinA = Math.sin(angle);
+    const deg = (((angle * 180) / Math.PI) % 360 + 360) % 360;
+
+    // Update code highlight based on stage
+    if (t < 2) setActiveCodeLine(7);
+    else if (t < 6) setActiveCodeLine(27 + Math.floor(((t - 2) / 4) * 8));
+    else if (t < 7) setActiveCodeLine(37);
+    else if (t < 9) setActiveCodeLine(41 + Math.floor(((t - 7) / 2) * 4));
+    else if (t < 11) setActiveCodeLine(47);
+    else setActiveCodeLine(50);
+
+    // Z-buffer
+    const total = cols * rows;
+    const zbuf = new Float32Array(total);
+    const cbuf = new Array(total);
+    const colbuf = new Array(total);
+    zbuf.fill(-1e9);
+
+    function plot(x, y, z, ch, r, g, b) {
+      const gx = Math.round(x);
+      const gy = Math.round(y);
+      if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) return;
+      const idx = gy * cols + gx;
+      if (z >= zbuf[idx]) {
+        zbuf[idx] = z;
+        cbuf[idx] = ch;
+        colbuf[idx] = `rgb(${r},${g},${b})`;
+      }
+    }
+
+    const scale = Math.min(cols * 0.37, rows * 0.36);
+    const cxScreen = cols * 0.5;
+    const cyScreen = rows * 0.49;
+
+    function project(x, y, z) {
+      const rx = x * cosA - z * sinA;
+      const rz = x * sinA + z * cosA;
+      const persp = 3.2 / (3.2 - rz);
+      return [
+        cxScreen + rx * scale * persp,
+        cyScreen - y * scale * 0.92 * persp,
+        rz
+      ];
+    }
+
+    // Background faint dot-and-dash grid
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0b0f17';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    ctx.font = `9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = 'rgba(110, 128, 155, 0.14)';
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        if ((gx + gy) % 3 === 0) {
+          const ch = (gy > rows * 0.78 && gx % 2 === 0) ? '-' : '.';
+          ctx.fillText(ch, (gx + 0.5) * cellW, (gy + 0.5) * cellH);
+        }
+      }
+    }
+
+    // Stage progress
+    const treeProg = Math.max(0, Math.min(1, (t - 2) / 4));
+    const trunkProg = Math.max(0, Math.min(1, (t - 6) / 1));
+    const decorProg = Math.max(0, Math.min(1, (t - 7) / 2));
+    const lightProg = Math.max(0, Math.min(1, (t - 9) / 2));
+    const presProg = Math.max(0, Math.min(1, (t - 11) / 1));
+
+    // Plot snow (0–2s onwards)
+    for (const s of snow) {
+      const sy = ((s.y + elapsed * s.spd) % 1) * rows;
+      const sx = ((s.x + Math.sin(elapsed * 1.1 + s.swayP) * s.swayA + 1) % 1) * cols;
+      const v = Math.floor(195 + s.alpha * 60);
+      plot(sx, sy, -5, s.ch, v, v, Math.min(255, v + 8));
+    }
+
+    // Plot tree, trunk, garland, ornaments, presents
+    for (const p of points) {
+      let x = p.x, y = p.y, z = p.z;
+      let r = 200, g = 200, b = 200, ch = p.ch;
+
+      if (p.type === 'needle') {
+        if (p.u > treeProg) continue;
+        const fade = Math.min(1, (treeProg - p.u) * 8 + 0.15);
+        r = 28; g = 148 + Math.floor(p.bright * 70); b = 62;
+        const ci = Math.min(RAMP.length - 1, Math.max(1, Math.floor(p.bright * fade * (RAMP.length - 1))));
+        ch = RAMP[ci];
+      } else if (p.type === 'snowcap') {
+        if (p.u > treeProg) continue;
+        r = 235; g = 242; b = 250; ch = '#';
+      } else if (p.type === 'star') {
+        if (treeProg < 0.05) continue;
+        const pulse = 0.8 + 0.2 * Math.sin(elapsed * 5);
+        r = Math.floor(255 * pulse); g = Math.floor(215 * pulse); b = Math.floor(85 * pulse);
+      } else if (p.type === 'trunk') {
+        if (trunkProg <= 0) continue;
+        if (p.y > -1.04 + trunkProg * 0.42) continue;
+        r = Math.floor(110 + p.bright * 45);
+        g = Math.floor(66 + p.bright * 26);
+        b = Math.floor(34 + p.bright * 18);
+      } else if (p.type === 'garland') {
+        if (decorProg <= 0 || p.s > decorProg) continue;
+        r = 245; g = 198; b = 70; ch = '%';
+      } else if (p.type === 'orn_red' || p.type === 'orn_gold') {
+        if (decorProg <= 0 || p.popOrder > decorProg) continue;
+        const sc = Math.min(1, (decorProg - p.popOrder) * 10);
+        x = p.cx + (p.x - p.cx) * sc;
+        y = p.cy + (p.y - p.cy) * sc;
+        z = p.cz + (p.z - p.cz) * sc;
+        if (p.type === 'orn_red') { r = 238; g = 62; b = 72; ch = 'O'; }
+        else { r = 252; g = 208; b = 78; ch = '@'; }
+      } else if (p.type === 'present') {
+        const order = p.presentIdx / presentConfigs.length;
+        if (presProg <= 0 || order > presProg) continue;
+        const sc = Math.min(1, (presProg - order) * 6);
+        x = p.cx + (p.x - p.cx) * sc;
+        y = p.cy + (p.y - p.cy) * sc;
+        z = p.cz + (p.z - p.cz) * sc;
+        [r, g, b] = p.col;
+      }
+
+      const [sx, sy, rz] = project(x, y, z);
+      const shade = Math.max(0.32, Math.min(1.0, 0.68 + rz * 0.34));
+      plot(sx, sy, rz, ch, Math.floor(r * shade), Math.floor(g * shade), Math.floor(b * shade));
+    }
+
+    // Plot fairy lights (9–11s)
+    let litCount = 0;
+    for (const l of lights) {
+      if (lightProg <= 0 || l.order > lightProg) continue;
+      litCount++;
+      const tw = 0.55 + 0.45 * Math.sin(elapsed * l.speed + l.phase);
+      const [sx, sy, rz] = project(l.x, l.y, l.z);
+      const shade = Math.max(0.45, Math.min(1.0, 0.72 + rz * 0.32));
+      const r = l.isWhite ? 255 : 255;
+      const g = l.isWhite ? 250 : Math.floor(215 + 35 * tw);
+      const b = l.isWhite ? 235 : Math.floor(95 + 75 * tw);
+      const ch = tw > 0.78 ? 'W' : (tw > 0.5 ? '*' : 'o');
+      plot(sx, sy, rz + 0.04, ch, Math.floor(r * shade), Math.floor(g * shade), Math.floor(b * shade));
+    }
+
+    // Draw z-buffered characters
+    let charCount = 0;
+    for (let gy = 0; gy < rows; gy++) {
+      const py = (gy + 0.5) * cellH;
+      const rowOff = gy * cols;
+      for (let gx = 0; gx < cols; gx++) {
+        const ch = cbuf[rowOff + gx];
+        if (!ch) continue;
+        charCount++;
+        ctx.fillStyle = colbuf[rowOff + gx];
+        ctx.fillText(ch, (gx + 0.5) * cellW, py);
+      }
+    }
+
+    hud.textContent = `rotation ${deg.toFixed(2)}°  lights ${litCount}  chars ${charCount.toLocaleString()}`;
+  }
+
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

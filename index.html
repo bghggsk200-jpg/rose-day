@@ -1,192 +1,367 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rose Day — ASCII Bouquet</title>
+  <title>Rose Day_ — ASCII Bouquet</title>
   <style>
+    :root {
+      --bg: #07080a;
+      --panel: #0e1013;
+      --accent: #35d0ba;
+      --muted: #9aa2ad;
+      --line: rgba(255,255,255,0.12);
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #07070b;
-      color: #f4f4f8;
+      background: var(--bg);
+      color: #f3f5f8;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px 44px;
+    }
+    .page {
+      width: 100%;
+      max-width: 460px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 2px 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      color: #dce2e8;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .bot {
+      width: 24px; height: 18px; border-radius: 5px;
+      background: var(--accent); position: relative;
+    }
+    .bot::before, .bot::after {
+      content: ""; position: absolute; top: 6px; width: 4px; height: 4px; background: #07080a;
+    }
+    .bot::before { left: 5px; } .bot::after { right: 5px; }
+    .back { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    h1 {
+      font-size: 38px;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      margin-bottom: 10px;
+    }
+    h1 span {
+      display: inline-block;
+      width: 28px;
+      height: 5px;
+      background: var(--accent);
+      vertical-align: -2px;
+      margin-left: 2px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.45;
+      margin-bottom: 22px;
+      max-width: 34ch;
+    }
+    .stage-wrap {
+      position: relative;
+      padding: 18px;
+    }
+    .corner {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-color: #69c79b;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .c-tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+    .c-tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+    .c-bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+    .c-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
       overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.75);
     }
-    .frame {
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 14px;
-      padding: 16px 20px;
-      background: radial-gradient(circle at top, #151220, #07070b 70%);
-      box-shadow: 0 24px 80px rgba(0,0,0,0.75);
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 4.3;
+      background: #050507;
+      touch-action: none;
+      cursor: grab;
     }
-    pre {
-      font-size: clamp(7px, 1.35vw, 13px);
-      line-height: 0.96;
-      letter-spacing: 0.04em;
-      white-space: pre;
-      user-select: none;
-    }
-    .hint {
-      margin-top: 10px;
-      text-align: center;
+    .canvas-box:active { cursor: grabbing; }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .code-window {
+      border-top: 1px solid var(--line);
+      background: #0d0f12;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 12px;
-      color: rgba(255,255,255,0.55);
+    }
+    .win-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      color: var(--muted);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+    .dots i:nth-child(1) { background: #ff5f56; }
+    .dots i:nth-child(2) { background: #ffbd2e; }
+    .dots i:nth-child(3) { background: #27c93f; }
+    .code-body {
+      padding: 12px 14px 16px;
+      line-height: 1.65;
+      color: #c9d1d9;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .ln { color: #525b66; user-select: none; margin-right: 12px; }
+    .kw { color: #ff7b72; }
+    .fn { color: #d2a8ff; }
+    .caret {
+      display: inline-block;
+      width: 1.5px;
+      height: 1em;
+      background: #e6edf3;
+      vertical-align: -2px;
+      animation: blink 1s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .footer-hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 12px;
     }
   </style>
 </head>
 <body>
-  <div class="frame">
-    <pre id="screen"></pre>
-    <div class="hint">ลากเมาส์ซ้าย-ขวาเพื่อช่วยหมุนช่อดอกไม้ได้</div>
+  <div class="page">
+    <div class="topbar">
+      <div class="brand"><span class="bot"></span>leo.code.art</div>
+      <div>EN ▾</div>
+    </div>
+    <div class="back">← Works</div>
+    <h1>Rose Day<span></span></h1>
+    <p class="subtitle">Roses are always special. Gift this ASCII bouquet to someone you love.</p>
+
+    <div class="stage-wrap">
+      <div class="corner c-tl"></div>
+      <div class="corner c-tr"></div>
+      <div class="corner c-bl"></div>
+      <div class="corner c-br"></div>
+
+      <div class="card">
+        <div class="canvas-box" id="box">
+          <canvas id="c"></canvas>
+        </div>
+        <div class="code-window">
+          <div class="win-bar">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <div>rose_day.py</div>
+            <div>···</div>
+          </div>
+          <div class="code-body"><span class="ln">137</span><span class="kw">def</span> <span class="fn">bouquet</span>(t):
+<span class="ln">138</span>    angle = turn(t)
+<span class="ln">139</span>    petals = unfold(t)
+<span class="ln">140</span>    roses = arrange(petals, angle, t)
+<span class="ln">141</span>    <span class="kw">return</span> starlight(roses, t)<span class="caret"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="footer-hint">ลากซ้าย–ขวาเพื่อหมุนช่อกุหลาบ 3D</div>
   </div>
 
   <script>
-    const WIDTH = 84;
-    const HEIGHT = 42;
-    const CHARS = " .:-=+*#%@";
-    const screen = document.getElementById("screen");
+    const box = document.getElementById("box");
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
 
-    // ดวงดาวพื้นหลัง
-    let seed = 42;
-    const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
-    const stars = Array.from({ length: 110 }, () => ({
-      x: Math.floor(rand() * WIDTH),
-      y: Math.floor(rand() * HEIGHT),
-      phase: rand() * Math.PI * 2,
-    }));
+    // Canvas แยกสำหรับทำแสงฟุ้ง (Bloom)
+    const glow = document.createElement("canvas");
+    const gctx = glow.getContext("2d");
 
-    // ตำแหน่งกุหลาบบนพุ่ม
-    const roses = [];
-    roses.push([0, 0, 0, 1.0]);
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI * 2) / 6;
-      roses.push([Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0.25, 0.9]);
+    const GLYPHS = "@#%S8&WM*+=-:.";
+    let dpr = 1, w = 0, h = 0;
+    let dragAngle = 0, dragging = false, lastX = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = box.getBoundingClientRect();
+      w = rect.width; h = rect.height;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      glow.width = Math.max(1, (w * 0.35) | 0);
+      glow.height = Math.max(1, (h * 0.35) | 0);
     }
-    for (let i = 0; i < 11; i++) {
-      const a = (i * Math.PI * 2) / 11 + 0.15;
-      roses.push([Math.cos(a) * 0.78, Math.sin(a) * 0.78, 0.55, 0.85]);
-    }
+    resize();
+    window.addEventListener("resize", resize);
 
-    let dragAngle = 0;
-    let dragging = false;
-    let lastX = 0;
-    window.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
-    window.addEventListener("pointerup", () => { dragging = false; });
-    window.addEventListener("pointermove", (e) => {
+    box.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; });
+    window.addEventListener("pointerup", () => dragging = false);
+    window.addEventListener("pointermove", e => {
       if (!dragging) return;
       dragAngle += (e.clientX - lastX) * 0.012;
       lastX = e.clientX;
     });
 
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const esc = (c) => (c === "<" ? "&lt;" : c === "&" ? "&amp;" : c);
+    // ดาวพื้นหลัง
+    let seed = 1337;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const stars = Array.from({ length: 190 }, () => ({
+      x: (rand() - 0.5) * 3.4,
+      y: (rand() - 0.5) * 3.1,
+      z: (rand() - 0.5) * 2.4,
+      r: 0.6 + rand() * 1.8,
+      p: rand() * Math.PI * 2
+    }));
+
+    // ตำแหน่งดอกกุหลาบหลายชั้นให้ดูฟูแน่น
+    const roses = [];
+    const rings = [
+      [0, 0.00, 1.00],
+      [6, 0.34, 0.90],
+      [11, 0.66, 0.84],
+      [14, 0.92, 0.76]
+    ];
+    rings.forEach(([count, rad, sc], ri) => {
+      if (count === 0) {
+        roses.push({ x: 0, y: 0.42, z: 0, s: sc, hue: 346 });
+      } else {
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + ri * 0.35;
+          roses.push({
+            x: Math.cos(a) * rad,
+            y: 0.36 - rad * rad * 0.34,
+            z: Math.sin(a) * rad,
+            s: sc,
+            hue: 338 + ((i * 7 + ri * 5) % 22)
+          });
+        }
+      }
+    });
+
+    function drawFlare(x, y, size, alpha, color) {
+      const grad = gctx.createRadialGradient(x, y, 0, x, y, size);
+      grad.addColorStop(0, `rgba(${color},${alpha})`);
+      grad.addColorStop(1, `rgba(${color},0)`);
+      gctx.fillStyle = grad;
+      gctx.beginPath();
+      gctx.arc(x, y, size, 0, Math.PI * 2);
+      gctx.fill();
+    }
 
     function render(now) {
       const t = now * 0.001;
-      const angle = t * 0.85 + dragAngle;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
+      const angle = t * 0.55 + dragAngle;
+      const cosA = Math.cos(angle), sinA = Math.sin(angle);
 
-      const zbuf = new Float32Array(WIDTH * HEIGHT).fill(999);
-      const buf = new Array(WIDTH * HEIGHT).fill(" ");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#050507";
+      ctx.fillRect(0, 0, w, h);
 
-      const project = (x, y, z) => {
+      gctx.clearRect(0, 0, glow.width, glow.height);
+      const gs = glow.width / w;
+
+      const proj = (x, y, z) => {
         const rx = x * cosA - z * sinA;
         const rz = x * sinA + z * cosA;
-        const dist = 4.2;
-        const scale = dist / (dist + rz);
-        const sx = Math.round(WIDTH / 2 + rx * 27 * scale);
-        const sy = Math.round(HEIGHT / 2 + 2 - y * 13.5 * scale);
-        return [sx, sy, rz];
+        const k = 3.6 / (3.6 + rz);
+        return [w * 0.5 + rx * w * 0.30 * k, h * 0.54 - y * h * 0.34 * k, rz, k];
       };
 
-      const plot = (x, y, z, r, g, b, ch) => {
-        if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) return;
-        const idx = y * WIDTH + x;
-        if (z < zbuf[idx]) {
-          zbuf[idx] = z;
-          const rr = clamp(r | 0, 0, 255);
-          const gg = clamp(g | 0, 0, 255);
-          const bb = clamp(b | 0, 0, 255);
-          buf[idx] = `<span style="color:rgb(${rr},${gg},${bb})">${esc(ch)}</span>`;
-        }
-      };
-
-      // 1. ดวงดาว
+      // 1. ดวงดาว + แฉกแสง
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
       for (const s of stars) {
-        const tw = (Math.sin(t * 3.5 + s.phase) + 1) * 0.5;
-        const ch = tw > 0.75 ? "*" : tw > 0.45 ? "+" : ".";
-        const c = Math.round(70 + tw * 180);
-        buf[s.y * WIDTH + s.x] = `<span style="color:rgb(${c},${c},${clamp(c + 25, 0, 255)})">${ch}</span>`;
+        const [sx, sy, rz, k] = proj(s.x, s.y, s.z);
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 3 + s.p));
+        ctx.font = `${Math.max(8, 11 * k)}px monospace`;
+        ctx.fillStyle = `rgba(225,232,245,${tw * 0.75})`;
+        ctx.fillText(tw > 0.82 ? "✦" : tw > 0.55 ? "+" : "·", sx, sy);
+        if (tw > 0.86) drawFlare(sx * gs, sy * gs, 7 * s.r, tw * 0.25, "255,245,255");
       }
 
-      // 2. ช่อกุหลาบ
-      for (const [rx0, rz0, ry0, size] of roses) {
-        const cx = rx0 * 1.15;
-        const cz = rz0 * 1.15;
-        const cy = 0.65 - ry0 * 0.55;
-        for (let u = 1; u < 24; u++) {
-          const rNorm = u / 24;
-          const bloom = 0.92 + 0.08 * Math.sin(t * 2 + rx0 * 3);
-          const rad = rNorm * 0.34 * size * bloom;
-          const theta = u * 2.39996 + t * 0.2;
-          const px = cx + Math.cos(theta) * rad;
-          const pz = cz + Math.sin(theta) * rad;
-          const py = cy + (1 - rNorm) * 0.14 * size + Math.sin(theta * 3) * 0.02;
-          const [sx, sy, rz] = project(px, py, pz);
-          const ch = CHARS[Math.floor((0.3 + 0.7 * rNorm) * (CHARS.length - 1))];
-          plot(sx, sy, rz, 145 + 110 * rNorm, 18 + 55 * rNorm * rNorm, 45 + 70 * rNorm * rNorm, ch);
+      // รวบรวมจุด ASCII ตามความลึก (Painter's algorithm)
+      const pts = [];
+
+      // 2. กระดาษห่อช่อทรงกรวยขาว-เงิน
+      for (let v = 0; v <= 32; v++) {
+        const fv = v / 32;
+        const y = -0.95 + fv * 1.25;
+        const rad = 0.08 + Math.pow(fv, 1.12) * 0.92;
+        for (let u = 0; u < 44; u++) {
+          const a = (u / 44) * Math.PI * 2;
+          const fold = 1 + 0.08 * Math.sin(a * 6 + fv * 2);
+          const px = Math.cos(a) * rad * fold;
+          const pz = Math.sin(a) * rad * fold;
+          const [sx, sy, rz, k] = proj(px, y, pz);
+          const light = Math.max(0.2, 0.55 + 0.45 * Math.cos(a + angle));
+          const ch = GLYPHS[Math.min(GLYPHS.length - 1, ((1 - light * 0.85) * (GLYPHS.length - 1)) | 0)];
+          const c = Math.round(145 + light * 110);
+          pts.push({ z: rz, sx, sy, ch, color: `rgb(${c},${c},${Math.min(255, c + 14)})`, size: 8.5 * k, glow: light > 0.82 ? "235,242,255" : null });
         }
       }
 
-      // 3. กระดาษห่อช่อ
-      for (let v = 0; v < 38; v++) {
-        const fv = v / 37;
-        const y = -1.15 + fv * 1.55;
-        const radius = 0.14 + Math.pow(fv, 1.15) * 1.12;
-        for (let u = 0; u < 56; u++) {
-          const ang = (u * Math.PI * 2) / 56;
-          const wrinkle = 1 + 0.06 * Math.sin(ang * 7) * fv;
-          const px = Math.cos(ang) * radius * wrinkle;
-          const pz = Math.sin(ang) * radius * wrinkle;
-          const [sx, sy, rz] = project(px, y, pz);
-          const light = Math.max(0.25, (Math.cos(ang + angle) + 1.2) * 0.45);
-          const c = 130 + 125 * light;
-          const ch = fv > 0.92 ? "*" : CHARS[Math.floor(light * (CHARS.length - 2))];
-          plot(sx, sy, rz, c, c, c + 12, ch);
-        }
+      // 3. โบว์สีทอง
+      for (let i = -22; i <= 22; i++) {
+        const u = i / 22;
+        const bx = Math.sin(u * Math.PI) * 0.36;
+        const by = -0.44 + Math.sin(u * Math.PI * 2) * 0.13;
+        const [sx, sy, rz, k] = proj(bx, by, 0.22);
+        pts.push({ z: rz - 0.05, sx, sy, ch: "@", color: "#f3cf7a", size: 10 * k, glow: "245,205,115" });
       }
 
-      // 4. ริบบิ้นสีทอง
-      for (let u = 0; u < 48; u++) {
-        const ang = (u * Math.PI * 2) / 48;
-        const [sx, sy, rz] = project(Math.cos(ang) * 0.28, -0.58 + 0.02 * Math.sin(ang * 2), Math.sin(ang) * 0.28);
-        plot(sx, sy, rz, 235, 195, 110, "#");
-      }
-      for (let i = -18; i <= 18; i++) {
-        const ti = i / 18;
-        const [sx, sy, rz] = project(Math.sin(ti * Math.PI) * 0.36, -0.58 + Math.sin(ti * Math.PI * 2) * 0.14, 0.3);
-        plot(sx, sy, rz, 250, 215, 130, "@");
-      }
-      for (let i = 1; i < 18; i++) {
-        const fi = i / 17;
-        for (const dir of [-1, 1]) {
-          const [sx, sy, rz] = project(dir * fi * 0.28, -0.6 - fi * 0.55, 0.32);
-          plot(sx, sy, rz, 225, 185, 95, "*");
+      // 4. กุหลาบหลายดอก (กลีบเกลียว)
+      for (const r of roses) {
+        const [cx, cy, cz, k0] = proj(r.x, r.y, r.z);
+        for (let p = 1; p <= 28; p++) {
+          const fn = p / 28;
+          const theta = p * 2.39996 + t * 0.18;
+          const rad = fn * 0.27 * r.s;
+          const [sx, sy, rz, k] = proj(
+            r.x + Math.cos(theta) * rad,
+            r.y + (1 - fn) * 0.12 * r.s + Math.sin(theta * 2) * 0.02,
+            r.z + Math.sin(theta) * rad
+          );
+          const ch = GLYPHS[Math.min(GLYPHS.length - 1, ((1 - (0.35 + 0.65 * fn)) * (GLYPHS.length - 1)) | 0)];
+          const light = 0.45 + 0.55 * fn;
+          const red = Math.round(150 + 105 * light);
+          const grn = Math.round(15 + 65 * fn * fn);
+          const blu = Math.round(45 + 85 * fn * fn);
+          pts.push({ z: rz, sx, sy, ch, color: `rgb(${red},${grn},${blu})`, size: 9.2 * k, glow: fn > 0.85 ? "255,95,135" : null });
         }
+        if (cz < 0.8) drawFlare(cx * gs, cy * gs, 16 * k0, 0.12, "255,70,120");
       }
 
-      const rows = [];
-      for (let y = 0; y < HEIGHT; y++) {
-        rows.push(buf.slice(y * WIDTH, (y + 1) * WIDTH).join(""));
+      pts.sort((a, b) => b.z - a.z);
+      for (const p of pts) {
+        ctx.font = `700 ${Math.max(6, p.size)}px monospace`;
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.ch, p.sx, p.sy);
+        if (p.glow) drawFlare(p.sx * gs, p.sy * gs, 7, 0.14, p.glow);
       }
-      screen.innerHTML = rows.join("\n");
+
+      // วาดชั้นแสงฟุ้งทับ
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.filter = "blur(10px)";
+      ctx.drawImage(glow, 0, 0, w, h);
+      ctx.restore();
+
       requestAnimationFrame(render);
     }
-
     requestAnimationFrame(render);
   </script>
 </body>

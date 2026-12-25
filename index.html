@@ -33,3 +33,336 @@
       padding: 8px 2px 18px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 14px;
+      color: #dce2e8;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .bot {
+      width: 24px; height: 18px; border-radius: 5px;
+      background: var(--accent); position: relative;
+    }
+    .bot::before, .bot::after {
+      content: ""; position: absolute; top: 6px; width: 4px; height: 4px; background: #07080a;
+    }
+    .bot::before { left: 5px; } .bot::after { right: 5px; }
+    .back { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    h1 {
+      font-size: 34px;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin-bottom: 12px;
+    }
+    h1 span {
+      display: inline-block;
+      width: 24px;
+      height: 5px;
+      background: var(--accent);
+      vertical-align: -2px;
+      margin-left: 4px;
+    }
+    .love-note {
+      margin: 0 0 20px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(53,208,186,0.4);
+      background: linear-gradient(135deg, rgba(53,208,186,0.12), rgba(255,95,135,0.10));
+      color: #f3f9f8;
+      font-size: 15px;
+      line-height: 1.6;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .stage-wrap {
+      position: relative;
+      padding: 18px;
+    }
+    .corner {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-color: #69c79b;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .c-tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+    .c-tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+    .c-bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+    .c-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.75);
+    }
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 4.3;
+      background: #050507;
+      touch-action: none;
+      cursor: grab;
+    }
+    .canvas-box:active { cursor: grabbing; }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .code-window {
+      border-top: 1px solid var(--line);
+      background: #0d0f12;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .win-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      color: var(--muted);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+    .dots i:nth-child(1) { background: #ff5f56; }
+    .dots i:nth-child(2) { background: #ffbd2e; }
+    .dots i:nth-child(3) { background: #27c93f; }
+    .code-body {
+      padding: 12px 14px 16px;
+      line-height: 1.65;
+      color: #c9d1d9;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .ln { color: #525b66; user-select: none; margin-right: 12px; }
+    .kw { color: #ff7b72; }
+    .fn { color: #d2a8ff; }
+    .str { color: #a5d6ff; }
+    .caret {
+      display: inline-block;
+      width: 1.5px;
+      height: 1em;
+      background: #e6edf3;
+      vertical-align: -2px;
+      animation: blink 1s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .footer-hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topbar">
+      <div class="brand"><span class="bot"></span>christmas.rose</div>
+      <div>TH ▾</div>
+    </div>
+    <div class="back">← Gift for You</div>
+    <h1>Merry Christmas<span></span></h1>
+
+    <div class="love-note">
+      สุขสันต์วันคริสต์มาสนะ 🎄✨<br />
+      ขอให้น้ำอิงมีความสุขมากๆ รักพี่นานๆ นะ ❤️
+    </div>
+
+    <div class="stage-wrap">
+      <div class="corner c-tl"></div>
+      <div class="corner c-tr"></div>
+      <div class="corner c-bl"></div>
+      <div class="corner c-br"></div>
+
+      <div class="card">
+        <div class="canvas-box" id="box">
+          <canvas id="c"></canvas>
+        </div>
+        <div class="code-window">
+          <div class="win-bar">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <div>for_nam_ing.py</div>
+            <div>···</div>
+          </div>
+          <div class="code-body"><span class="ln">137</span><span class="kw">def</span> <span class="fn">bouquet</span>(t):
+<span class="ln">138</span>    wish = <span class="str">"Merry Christmas น้ำอิง"</span>
+<span class="ln">139</span>    love = <span class="str">"มีความสุขมากๆ รักพี่นานๆ นะ"</span>
+<span class="ln">140</span>    roses = arrange(petals, turn(t))
+<span class="ln">141</span>    <span class="kw">return</span> starlight(roses, wish, love)<span class="caret"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="footer-hint">ลากซ้าย–ขวาเพื่อหมุนช่อกุหลาบ 3D</div>
+  </div>
+
+  <script>
+    const box = document.getElementById("box");
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    const glow = document.createElement("canvas");
+    const gctx = glow.getContext("2d");
+
+    const GLYPHS = "@#%S8&WM*+=-:.";
+    let dpr = 1, w = 0, h = 0;
+    let dragAngle = 0, dragging = false, lastX = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = box.getBoundingClientRect();
+      w = rect.width; h = rect.height;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      glow.width = Math.max(1, (w * 0.35) | 0);
+      glow.height = Math.max(1, (h * 0.35) | 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    box.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; });
+    window.addEventListener("pointerup", () => dragging = false);
+    window.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      dragAngle += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+
+    let seed = 1337;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const stars = Array.from({ length: 190 }, () => ({
+      x: (rand() - 0.5) * 3.4,
+      y: (rand() - 0.5) * 3.1,
+      z: (rand() - 0.5) * 2.4,
+      r: 0.6 + rand() * 1.8,
+      p: rand() * Math.PI * 2
+    }));
+
+    const roses = [];
+    const rings = [
+      [0, 0.00, 1.00],
+      [6, 0.34, 0.90],
+      [11, 0.66, 0.84],
+      [14, 0.92, 0.76]
+    ];
+    rings.forEach(([count, rad, sc], ri) => {
+      if (count === 0) {
+        roses.push({ x: 0, y: 0.42, z: 0, s: sc, hue: 346 });
+      } else {
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + ri * 0.35;
+          roses.push({
+            x: Math.cos(a) * rad,
+            y: 0.36 - rad * rad * 0.34,
+            z: Math.sin(a) * rad,
+            s: sc,
+            hue: 338 + ((i * 7 + ri * 5) % 22)
+          });
+        }
+      }
+    });
+
+    function drawFlare(x, y, size, alpha, color) {
+      const grad = gctx.createRadialGradient(x, y, 0, x, y, size);
+      grad.addColorStop(0, `rgba(${color},${alpha})`);
+      grad.addColorStop(1, `rgba(${color},0)`);
+      gctx.fillStyle = grad;
+      gctx.beginPath();
+      gctx.arc(x, y, size, 0, Math.PI * 2);
+      gctx.fill();
+    }
+
+    function render(now) {
+      const t = now * 0.001;
+      const angle = t * 0.55 + dragAngle;
+      const cosA = Math.cos(angle), sinA = Math.sin(angle);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#050507";
+      ctx.fillRect(0, 0, w, h);
+
+      gctx.clearRect(0, 0, glow.width, glow.height);
+      const gs = glow.width / w;
+
+      const proj = (x, y, z) => {
+        const rx = x * cosA - z * sinA;
+        const rz = x * sinA + z * cosA;
+        const k = 3.6 / (3.6 + rz);
+        return [w * 0.5 + rx * w * 0.30 * k, h * 0.54 - y * h * 0.34 * k, rz, k];
+      };
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const s of stars) {
+        const [sx, sy, rz, k] = proj(s.x, s.y, s.z);
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 3 + s.p));
+        ctx.font = `${Math.max(8, 11 * k)}px monospace`;
+        ctx.fillStyle = `rgba(225,232,245,${tw * 0.75})`;
+        ctx.fillText(tw > 0.82 ? "✦" : tw > 0.55 ? "+" : "·", sx, sy);
+        if (tw > 0.86) drawFlare(sx * gs, sy * gs, 7 * s.r, tw * 0.25, "255,245,255");
+      }
+
+      const pts = [];
+
+      for (let v = 0; v <= 32; v++) {
+        const fv = v / 32;
+        const y = -0.95 + fv * 1.25;
+        const rad = 0.08 + Math.pow(fv, 1.12) * 0.92;
+        for (let u = 0; u < 44; u++) {
+          const a = (u / 44) * Math.PI * 2;
+          const fold = 1 + 0.08 * Math.sin(a * 6 + fv * 2);
+          const px = Math.cos(a) * rad * fold;
+          const pz = Math.sin(a) * rad * fold;
+          const [sx, sy, rz, k] = proj(px, y, pz);
+          const light = Math.max(0.2, 0.55 + 0.45 * Math.cos(a + angle));
+          const ch = GLYPHS[Math.min(GLYPHS.length - 1, ((1 - light * 0.85) * (GLYPHS.length - 1)) | 0)];
+          const c = Math.round(145 + light * 110);
+          pts.push({ z: rz, sx, sy, ch, color: `rgb(${c},${c},${Math.min(255, c + 14)})`, size: 8.5 * k, glow: light > 0.82 ? "235,242,255" : null });
+        }
+      }
+
+      for (let i = -22; i <= 22; i++) {
+        const u = i / 22;
+        const bx = Math.sin(u * Math.PI) * 0.36;
+        const by = -0.44 + Math.sin(u * Math.PI * 2) * 0.13;
+        const [sx, sy, rz, k] = proj(bx, by, 0.22);
+        pts.push({ z: rz - 0.05, sx, sy, ch: "@", color: "#f3cf7a", size: 10 * k, glow: "245,205,115" });
+      }
+
+      for (const r of roses) {
+        const [cx, cy, cz, k0] = proj(r.x, r.y, r.z);
+        for (let p = 1; p <= 28; p++) {
+          const fn = p / 28;
+          const theta = p * 2.39996 + t * 0.18;
+          const rad = fn * 0.27 * r.s;
+          const [sx, sy, rz, k] = proj(
+            r.x + Math.cos(theta) * rad,
+            r.y + (1 - fn) * 0.12 * r.s + Math.sin(theta * 2) * 0.02,
+            r.z + Math.sin(theta) * rad
+          );
+          const ch = GLYPHS[Math.min(GLYPHS.length - 1, ((1 - (0.35 + 0.65 * fn)) * (GLYPHS.length - 1)) | 0)];
+          const light = 0.45 + 0.55 * fn;
+          const red = Math.round(150 + 105 * light);
+          const grn = Math.round(15 + 65 * fn * fn);
+          const blu = Math.round(45 + 85 * fn * fn);
+          pts.push({ z: rz, sx, sy, ch, color: `rgb(${red},${grn},${blu})`, size: 9.2 * k, glow: fn > 0.85 ? "255,95,135" : null });
+        }
+        if (cz < 0.8) drawFlare(cx * gs, cy * gs, 16 * k0, 0.12, "255,70,120");
+      }
+
+      pts.sort((a, b) => b.z - a.z);
+      for (const p of pts) {
+        ctx.font = `700 ${Math.max(6, p.size)}px monospace`;
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.ch, p.sx, p.sy);
+        if (p.glow) drawFlare(p.sx * gs, p.sy * gs, 7, 0.14, p.glow);
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.filter = "blur(10px)";
+      ctx.drawImage(glow, 0, 0, w, h);
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

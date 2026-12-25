@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rose Day — ASCII Bouquet</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07070b;
+      color: #f4f4f8;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+    }
+    .frame {
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      padding: 16px 20px;
+      background: radial-gradient(circle at top, #151220, #07070b 70%);
+      box-shadow: 0 24px 80px rgba(0,0,0,0.75);
+    }
+    pre {
+      font-size: clamp(7px, 1.35vw, 13px);
+      line-height: 0.96;
+      letter-spacing: 0.04em;
+      white-space: pre;
+      user-select: none;
+    }
+    .hint {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <pre id="screen"></pre>
+    <div class="hint">ลากเมาส์ซ้าย-ขวาเพื่อช่วยหมุนช่อดอกไม้ได้</div>
+  </div>
+
+  <script>
+    const WIDTH = 84;
+    const HEIGHT = 42;
+    const CHARS = " .:-=+*#%@";
+    const screen = document.getElementById("screen");
+
+    // ดวงดาวพื้นหลัง
+    let seed = 42;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const stars = Array.from({ length: 110 }, () => ({
+      x: Math.floor(rand() * WIDTH),
+      y: Math.floor(rand() * HEIGHT),
+      phase: rand() * Math.PI * 2,
+    }));
+
+    // ตำแหน่งกุหลาบบนพุ่ม
+    const roses = [];
+    roses.push([0, 0, 0, 1.0]);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI * 2) / 6;
+      roses.push([Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0.25, 0.9]);
+    }
+    for (let i = 0; i < 11; i++) {
+      const a = (i * Math.PI * 2) / 11 + 0.15;
+      roses.push([Math.cos(a) * 0.78, Math.sin(a) * 0.78, 0.55, 0.85]);
+    }
+
+    let dragAngle = 0;
+    let dragging = false;
+    let lastX = 0;
+    window.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      dragAngle += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const esc = (c) => (c === "<" ? "&lt;" : c === "&" ? "&amp;" : c);
+
+    function render(now) {
+      const t = now * 0.001;
+      const angle = t * 0.85 + dragAngle;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+
+      const zbuf = new Float32Array(WIDTH * HEIGHT).fill(999);
+      const buf = new Array(WIDTH * HEIGHT).fill(" ");
+
+      const project = (x, y, z) => {
+        const rx = x * cosA - z * sinA;
+        const rz = x * sinA + z * cosA;
+        const dist = 4.2;
+        const scale = dist / (dist + rz);
+        const sx = Math.round(WIDTH / 2 + rx * 27 * scale);
+        const sy = Math.round(HEIGHT / 2 + 2 - y * 13.5 * scale);
+        return [sx, sy, rz];
+      };
+
+      const plot = (x, y, z, r, g, b, ch) => {
+        if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) return;
+        const idx = y * WIDTH + x;
+        if (z < zbuf[idx]) {
+          zbuf[idx] = z;
+          const rr = clamp(r | 0, 0, 255);
+          const gg = clamp(g | 0, 0, 255);
+          const bb = clamp(b | 0, 0, 255);
+          buf[idx] = `<span style="color:rgb(${rr},${gg},${bb})">${esc(ch)}</span>`;
+        }
+      };
+
+      // 1. ดวงดาว
+      for (const s of stars) {
+        const tw = (Math.sin(t * 3.5 + s.phase) + 1) * 0.5;
+        const ch = tw > 0.75 ? "*" : tw > 0.45 ? "+" : ".";
+        const c = Math.round(70 + tw * 180);
+        buf[s.y * WIDTH + s.x] = `<span style="color:rgb(${c},${c},${clamp(c + 25, 0, 255)})">${ch}</span>`;
+      }
+
+      // 2. ช่อกุหลาบ
+      for (const [rx0, rz0, ry0, size] of roses) {
+        const cx = rx0 * 1.15;
+        const cz = rz0 * 1.15;
+        const cy = 0.65 - ry0 * 0.55;
+        for (let u = 1; u < 24; u++) {
+          const rNorm = u / 24;
+          const bloom = 0.92 + 0.08 * Math.sin(t * 2 + rx0 * 3);
+          const rad = rNorm * 0.34 * size * bloom;
+          const theta = u * 2.39996 + t * 0.2;
+          const px = cx + Math.cos(theta) * rad;
+          const pz = cz + Math.sin(theta) * rad;
+          const py = cy + (1 - rNorm) * 0.14 * size + Math.sin(theta * 3) * 0.02;
+          const [sx, sy, rz] = project(px, py, pz);
+          const ch = CHARS[Math.floor((0.3 + 0.7 * rNorm) * (CHARS.length - 1))];
+          plot(sx, sy, rz, 145 + 110 * rNorm, 18 + 55 * rNorm * rNorm, 45 + 70 * rNorm * rNorm, ch);
+        }
+      }
+
+      // 3. กระดาษห่อช่อ
+      for (let v = 0; v < 38; v++) {
+        const fv = v / 37;
+        const y = -1.15 + fv * 1.55;
+        const radius = 0.14 + Math.pow(fv, 1.15) * 1.12;
+        for (let u = 0; u < 56; u++) {
+          const ang = (u * Math.PI * 2) / 56;
+          const wrinkle = 1 + 0.06 * Math.sin(ang * 7) * fv;
+          const px = Math.cos(ang) * radius * wrinkle;
+          const pz = Math.sin(ang) * radius * wrinkle;
+          const [sx, sy, rz] = project(px, y, pz);
+          const light = Math.max(0.25, (Math.cos(ang + angle) + 1.2) * 0.45);
+          const c = 130 + 125 * light;
+          const ch = fv > 0.92 ? "*" : CHARS[Math.floor(light * (CHARS.length - 2))];
+          plot(sx, sy, rz, c, c, c + 12, ch);
+        }
+      }
+
+      // 4. ริบบิ้นสีทอง
+      for (let u = 0; u < 48; u++) {
+        const ang = (u * Math.PI * 2) / 48;
+        const [sx, sy, rz] = project(Math.cos(ang) * 0.28, -0.58 + 0.02 * Math.sin(ang * 2), Math.sin(ang) * 0.28);
+        plot(sx, sy, rz, 235, 195, 110, "#");
+      }
+      for (let i = -18; i <= 18; i++) {
+        const ti = i / 18;
+        const [sx, sy, rz] = project(Math.sin(ti * Math.PI) * 0.36, -0.58 + Math.sin(ti * Math.PI * 2) * 0.14, 0.3);
+        plot(sx, sy, rz, 250, 215, 130, "@");
+      }
+      for (let i = 1; i < 18; i++) {
+        const fi = i / 17;
+        for (const dir of [-1, 1]) {
+          const [sx, sy, rz] = project(dir * fi * 0.28, -0.6 - fi * 0.55, 0.32);
+          plot(sx, sy, rz, 225, 185, 95, "*");
+        }
+      }
+
+      const rows = [];
+      for (let y = 0; y < HEIGHT; y++) {
+        rows.push(buf.slice(y * WIDTH, (y + 1) * WIDTH).join(""));
+      }
+      screen.innerHTML = rows.join("\n");
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
